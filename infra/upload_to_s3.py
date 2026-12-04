@@ -16,7 +16,7 @@ from pathlib import Path
 
 import boto3
 
-REGION = "us-west-2"
+REGION = "us-east-2"
 
 
 def plan_uploads(src: Path):

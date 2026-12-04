@@ -10,7 +10,7 @@ Python, AWS (S3, Lambda), Snowflake, dbt, Airflow, Claude API, MCP.
    - duplicate events (same `event_id` sent twice)
    - late-arriving events (`event_ts` older than the batch)
    - a schema change on day 20: `price` renamed to `unit_price`, `channel` added
-2. Events land in S3 (bucket `registry-pulse-raw-nicole`, `us-west-2`).
+2. Events land in S3 (bucket `registry-pulse-raw-nicole`, `us-east-2`).
 3. Lambda loads new S3 files into Snowflake.
 4. dbt models raw events into staging and marts.
 5. Airflow orchestrates the run.
@@ -37,4 +37,4 @@ Nightly ML scoring that predicts which registries get a purchase in the next 7 d
 
 ## Conventions
 - Never commit credentials, `.env` files or generated data.
-- AWS region is `us-west-2`.
+- AWS region is `us-east-2`.
