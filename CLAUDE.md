@@ -35,6 +35,11 @@ Nightly ML scoring that predicts which registries get a purchase in the next 7 d
 - Explain each design choice and the alternative that was rejected, because every choice has to be defended in interviews.
 - Works 45 to 60 minutes a day: keep each step small and end at a clean commit.
 
+## Setup
+- Python 3.11 venv managed with uv (installed at `~/.local/bin/uv`). Don't use conda (it hangs) or Homebrew (it builds from source).
+- Create: `uv venv --python 3.11 .venv && uv pip install -r requirements.txt`
+- Run scripts with `.venv/bin/python`, not the Anaconda Python 3.9 on PATH.
+
 ## Conventions
 - Never commit credentials, `.env` files or generated data.
 - AWS region is `us-east-2`.
