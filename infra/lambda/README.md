@@ -102,11 +102,11 @@ S3) → Add. The console also adds the resource policy that lets S3 invoke the f
 ## Check it
 
 ```bash
-aws logs tail /aws/lambda/registry-pulse-s3-loader --since 15m --region us-east-2   # needs logs access
-.venv/bin/python infra/snowflake/sf.py verify                                       # S3 vs Snowflake counts
+.venv/bin/python infra/snowflake/sf.py verify     # S3 vs Snowflake counts, per file
 ```
 
-Or in the console: function → Monitor → View CloudWatch logs. Each file logs one line like
+Logs: console → function → Monitor → View CloudWatch logs. (`registry-pulse-dev` has no
+CloudWatch Logs permission, and the Anaconda `aws` is CLI v1, which has no `aws logs tail`.) Each file logs one line like
 `{"file": "events/dt=2026-12-01/events.jsonl", "status": "LOADED", "rows_parsed": 812, "rows_loaded": 812, "query_id": "..."}`.
 In Snowflake, the queries carry `QUERY_TAG = 'registry-pulse-s3-loader'`.
 
