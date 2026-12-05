@@ -12,6 +12,7 @@ Run in this order. "Snowsight" = paste into a SQL worksheet in the browser.
 | 4 | `sf.py run infra/snowflake/03_file_format_and_tables.sql` | terminal | service user |
 | 5 | `04_stage.sql`, keys typed in by hand | Snowsight | REGISTRY_PULSE_ROLE |
 | 6 | `sf.py run infra/snowflake/05_copy_into.sql`, then `sf.py verify` | terminal | service user |
+| 7 | Auto-load new files: Lambda on S3 events ([../lambda/README.md](../lambda/README.md)) | AWS console | IAM admin |
 
 `02_storage_integration.sql` is the preferred design but is blocked on this AWS account; see
 [Why an access key instead of a storage integration](#why-an-access-key-instead-of-a-storage-integration).
