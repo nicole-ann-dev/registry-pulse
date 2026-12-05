@@ -1,0 +1,13 @@
+# Copy to ~/.snowflake/connections.toml (outside the repo) and chmod 600 it.
+# The Snowflake Python connector, Snowflake CLI and infra/snowflake/sf.py all read it.
+# Nothing here is a secret by itself; the secret is the private key file it points to.
+
+[registry_pulse]
+account          = "<ORG>-<ACCOUNT>"          # e.g. from Snowsight > Account > Account identifier
+user             = "REGISTRY_PULSE_SVC"
+authenticator    = "SNOWFLAKE_JWT"            # key-pair auth
+private_key_file = "/Users/<you>/.snowflake/registry_pulse_rsa_key.p8"
+role             = "REGISTRY_PULSE_ROLE"
+warehouse        = "REGISTRY_PULSE_WH"
+database         = "REGISTRY_PULSE"
+schema           = "RAW"

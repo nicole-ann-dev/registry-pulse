@@ -1,1 +1,2 @@
 boto3==1.44.18
+snowflake-connector-python==5.2.0
