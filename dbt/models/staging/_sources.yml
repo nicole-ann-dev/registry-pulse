@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Landing tables loaded from S3 by COPY INTO (Lambda). One VARIANT payload per row.
+    database: REGISTRY_PULSE
+    schema: RAW
+    config:
+      loaded_at_field: loaded_at
+      freshness:
+        # Events land once a day, so a day without a load is a warning and two is an error.
+        warn_after: {count: 24, period: hour}
+        error_after: {count: 48, period: hour}
+    tables:
+      - name: raw_events
+        identifier: RAW_EVENTS
+        description: Registry events exactly as received. Has duplicates and late events by design.
+      - name: raw_products
+        identifier: RAW_PRODUCTS
+        description: Product catalog snapshot. Loaded once, not on a schedule.
+        config:
+          freshness: null   # a one-off load would fail any freshness window forever

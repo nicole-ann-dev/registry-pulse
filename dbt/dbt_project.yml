@@ -1,0 +1,16 @@
+name: registry_pulse
+version: "1.0.0"
+config-version: 2
+profile: registry_pulse   # defined in ~/.dbt/profiles.yml, outside the repo
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+clean-targets: ["target", "dbt_packages"]
+
+models:
+  registry_pulse:
+    staging:
+      # Views: staging is a thin, always-current typed layer over RAW. No storage, no refresh.
+      +materialized: view
+      +schema: staging

@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: stg_events
+    description: >
+      Registry events, one row per event_id. Schema v1 and v2 are folded together:
+      price comes from price (v1) or unit_price (v2); channel is null for v1.
+    columns:
+      - name: event_id
+        description: Event identifier from the source. Primary key after dedupe.
+        data_tests:
+          - unique
+          - not_null
+      - name: event_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [registry_created, item_added, gift_purchased, item_purchased, item_returned]
+      - name: event_ts
+        description: When the event happened (source clock), with its UTC offset.
+      - name: registry_id
+        data_tests:
+          - not_null
+      - name: product_id
+        description: Null for registry_created events. The relationships test skips nulls.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_products')
+                field: product_id
+      - name: price
+        description: Unit price. coalesce(unit_price, price) across schema v2 and v1.
+      - name: channel
+        description: web, ios or android. Only sent from schema v2, null before.
+      - name: schema_version
+      - name: batch_date
+        description: The dt= partition of the file that delivered the event.
+      - name: is_late_arriving
+        description: True when event_ts falls on a day before batch_date.
+      - name: file_name
+        description: S3 key the kept copy came from.
+      - name: loaded_at
+        description: When COPY INTO loaded the kept copy.
+
+  - name: stg_products
+    description: Product catalog, one row per product_id.
+    columns:
+      - name: product_id
+        data_tests:
+          - unique
+          - not_null
+      - name: category
+      - name: list_price
+        description: Catalog price. Events carry their own price at the time of the event.
