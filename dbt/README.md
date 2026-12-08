@@ -17,6 +17,10 @@ plus `private_key_path`. No grants were needed: `REGISTRY_PULSE_ROLE` already ha
 | `stg_events` | `event_id` | Types the VARIANT, folds v1 `price` and v2 `unit_price` into `price`, keeps `channel` (null in v1), drops duplicate deliveries, flags late events |
 | `stg_products` | `product_id` | Types the catalog; latest load wins if a product is loaded twice |
 
-Known source quirk: the generator's "late" events are second copies of an existing event
-with a new `event_id` and `event_ts` moved 1-4 days back. Dedupe on `event_id` cannot catch
-them. They are flagged with `is_late_arriving` and still counted; see the Day 5 PR.
+Source mess and how staging handles it:
+- **Duplicates** (same `event_id`, identical payload, same file): removed by the
+  `QUALIFY ROW_NUMBER()` dedupe. Raw minus staging rows = exactly the extra copies.
+- **Late events** (same `event_id` and `event_ts`, delivered in a file 1-4 days later): kept,
+  since they are real events, and flagged with `is_late_arriving` (`event_ts` day < `batch_date`).
+  Late events keep their original schema, so a v2 file can contain v1 events.
+- No event is dated after the file that carries it (returns are emitted on the day they happen).
