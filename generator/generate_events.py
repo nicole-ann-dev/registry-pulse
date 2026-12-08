@@ -4,9 +4,13 @@ Simulates baby registry activity and writes newline-delimited JSON files,
 one file per batch, ready to land in S3.
 
 Real-world mess is added on purpose so the pipeline has something to handle:
-  - duplicate events (same event_id sent twice)
-  - late-arriving events (event_ts older than the batch)
+  - duplicate events (same event_id sent twice, in the same file)
+  - late-arriving events: the event itself (same event_id, same event_ts) is held back and
+    delivered in a file 1-4 days later, so its event_ts is older than that file's dt
   - a schema change partway through (v2 adds `channel`, renames `price` -> `unit_price`)
+
+Returns happen 1-5 days after the purchase and are emitted on the day they happen, so no
+event is ever dated after the file that carries it.
 
 Usage:
   python generate_events.py --registries 500 --days 30 --out ./out
@@ -87,8 +91,14 @@ def event(kind, ts, registry_id, product, qty, schema_v2):
     return e
 
 
-def simulate_day(day, regs, products, schema_v2):
+def simulate_day(day, regs, products, schema_v2, returns_due):
+    """Events that happen on `day`. returns_due maps a date to the returns scheduled for it;
+    returns for today are emitted here, new ones are added for later days."""
     events = []
+    # Returns scheduled by earlier purchases. They get today's schema version: the event
+    # is produced today, by whatever client version is live today.
+    for registry_id, prod, ts in returns_due.pop(day, []):
+        events.append(event("item_returned", ts, registry_id, prod, 1, schema_v2))
     day_start = datetime.combine(day, datetime.min.time(), tzinfo=timezone.utc)
     mult = seasonality(day)
     for r in regs:
@@ -111,23 +121,25 @@ def simulate_day(day, regs, products, schema_v2):
             ts = day_start + timedelta(seconds=random.randint(0, 86399))
             events.append(event(kind, ts, r["registry_id"], prod, 1, schema_v2))
             if random.random() < 0.06:
-                events.append(event("item_returned", ts + timedelta(days=random.randint(1, 5)),
-                                    r["registry_id"], prod, 1, schema_v2))
+                delay = random.randint(1, 5)
+                returns_due.setdefault(day + timedelta(days=delay), []).append(
+                    (r["registry_id"], prod, ts + timedelta(days=delay)))
     return events
 
 
-def add_mess(events, day):
-    out = list(events)
+def add_mess(events, d, last_d, deliveries):
+    """Route today's (day index d) events into delivery batches.
+
+    deliveries maps a day index to the events that arrive in that day's file. Most events
+    arrive today; LATE_RATE of them are held back 1-4 days (moved, not copied), capped at
+    the last day so nothing silently disappears. A duplicate travels with its original.
+    """
     for e in events:
-        if random.random() < DUP_RATE:
-            out.append(dict(e))  # exact duplicate, same event_id
+        copies = [e, dict(e)] if random.random() < DUP_RATE else [e]  # dup: same event_id
+        arrive = d
         if random.random() < LATE_RATE:
-            late = dict(e)
-            late["event_id"] = str(uuid.uuid4())
-            late["event_ts"] = (datetime.fromisoformat(e["event_ts"]) - timedelta(days=random.randint(1, 4))).isoformat()
-            out.append(late)
-    random.shuffle(out)
-    return out
+            arrive = min(d + random.randint(1, 4), last_d)
+        deliveries.setdefault(arrive, []).extend(copies)
 
 
 def main():
@@ -154,10 +166,15 @@ def main():
             f.write(json.dumps(p) + "\n")
 
     total = 0
+    returns_due = {}   # date -> returns that will happen that day
+    deliveries = {}    # day index -> events that arrive in that day's file
     for d in range(args.days):
         day = (start + timedelta(days=d)).date()
         schema_v2 = args.schema_change_day is not None and d >= args.schema_change_day
-        events = add_mess(simulate_day(day, regs, products, schema_v2), day)
+        # Late events keep the schema of the day they happened, so a v2 file can carry v1 events.
+        add_mess(simulate_day(day, regs, products, schema_v2, returns_due), d, args.days - 1, deliveries)
+        events = deliveries.pop(d, [])
+        random.shuffle(events)
         path = out_dir / f"dt={day.isoformat()}" / "events.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w") as f:
