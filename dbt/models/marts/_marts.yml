@@ -1,0 +1,97 @@
+version: 2
+
+models:
+  - name: fct_registry_events
+    description: >
+      Fact table: one row per registry event (grain: event_id). Holds the keys to the
+      dimensions, when it happened, and the measures (quantity, unit_price, amount).
+      Incremental on loaded_at with a merge on event_id, so late events land and nothing
+      is counted twice. Descriptive attributes (category, list price, created date) live in
+      the dimensions.
+    columns:
+      - name: event_id
+        data_tests:
+          - unique
+          - not_null
+      - name: registry_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_registry')
+                field: registry_id
+      - name: product_id
+        description: Null for registry_created. The relationships test skips nulls.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_id
+      - name: event_type
+      - name: event_ts
+        description: When the event happened (source clock).
+      - name: event_date
+      - name: channel
+        description: web, ios or android. Null for schema v1 events.
+      - name: quantity
+      - name: unit_price
+        description: Price at the time of the event.
+      - name: amount
+        description: quantity * unit_price.
+      - name: schema_version
+      - name: batch_date
+        description: The dt= partition of the file that delivered the event.
+      - name: is_late_arriving
+        description: True when event_ts falls on a day before batch_date.
+      - name: loaded_at
+        description: When the event reached RAW. Drives the incremental filter.
+
+  - name: dim_registry
+    description: >
+      One row per registry (grain: registry_id), with lifecycle dates and unit counts.
+      Every registry_id in the fact gets a row. created_at is null if the registry_created
+      event has not arrived yet.
+    columns:
+      - name: registry_id
+        data_tests:
+          - unique
+          - not_null
+      - name: created_at
+        description: From the registry_created event. Null until that event arrives.
+      - name: created_date
+      - name: first_activity_at
+      - name: last_activity_at
+      - name: items_added
+        description: Units added (sum of quantity).
+      - name: items_purchased
+        description: Units bought, gift_purchased plus item_purchased.
+      - name: items_returned
+        description: Units returned.
+
+  - name: dim_product
+    description: "One row per product (grain: product_id). From the catalog in stg_products."
+    columns:
+      - name: product_id
+        data_tests:
+          - unique
+          - not_null
+      - name: category
+      - name: list_price
+        description: Catalog price. The fact has the price actually charged.
+
+  - name: registry_completion
+    description: >
+      One row per registry (grain: registry_id): percent of added units that are bought and
+      not returned. Each product counts at most the quantity added, so the result is 0-100.
+    columns:
+      - name: registry_id
+        data_tests:
+          - unique
+          - not_null
+      - name: items_added
+      - name: items_purchased
+      - name: items_returned
+      - name: items_fulfilled
+        description: Sum over products of least(purchased - returned, added), floored at 0.
+      - name: pct_complete
+        description: 100 * items_fulfilled / items_added. Null when nothing was added.

@@ -14,3 +14,8 @@ models:
       # Views: staging is a thin, always-current typed layer over RAW. No storage, no refresh.
       +materialized: view
       +schema: staging
+    marts:
+      # Tables: marts are what people and the ML job query, so pay for storage once
+      # instead of recomputing on every read. fct_registry_events overrides this with incremental.
+      +materialized: table
+      +schema: marts
