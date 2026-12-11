@@ -9,6 +9,11 @@ Real-world mess is added on purpose so the pipeline has something to handle:
     delivered in a file 1-4 days later, so its event_ts is older than that file's dt
   - a schema change partway through (v2 adds `channel`, renames `price` -> `unit_price`)
 
+Registries are created throughout the first 30 days (fixed, so continuing a run does not move
+them). registry_created carries the due_date in every schema version. About 15% of registries
+later move it once, with a due_date_changed event (due_date = new, previous_due_date = old).
+event_ids come from their own seeded generator, so the same seed gives byte-identical files.
+
 Returns happen 1-5 days after the purchase and are emitted on the day they happen, so no
 event is ever dated after the file that carries it.
 
@@ -21,8 +26,8 @@ Continuing an earlier run (new days only):
 The same seed replays the same simulation, so the new days follow on from the earlier run.
 Only files for days >= emit-from are written, and events dated before emit-from are dropped:
 the earlier run already delivered them, because it puts every held-back event into its last
-file. emit-from must be the day after the earlier run's last day. event_ids come from uuid4
-(not seeded), so a replayed event would get a new id and be counted twice; dropping avoids that.
+file. emit-from must be the day after the earlier run's last day. Replayed events would keep
+their seeded event_id (dbt would dedupe them), but dropping them keeps RAW free of redundant copies.
 """
 
 import argparse
@@ -43,6 +48,8 @@ CATEGORIES = {
 }
 DUP_RATE = 0.02
 LATE_RATE = 0.03
+CREATION_WINDOW_DAYS = 30   # registries are created over this many days from --start
+DUE_CHANGE_RATE = 0.15      # share of registries that move their due date once
 CHANNELS = ["web", "ios", "android"]
 
 
@@ -62,12 +69,22 @@ def make_products(n=300):
 def make_registries(n, start):
     regs = []
     for i in range(n):
-        created = start + timedelta(days=random.uniform(0, 10))
+        created = start + timedelta(days=random.uniform(0, CREATION_WINDOW_DAYS))
+        # due dates 1 to 7 months out; drives purchase timing
+        due = (created + timedelta(days=random.randint(30, 210))).date()
+        due_change = None
+        if random.random() < DUE_CHANGE_RATE:
+            change_day = created.date() + timedelta(days=random.randint(3, 45))
+            shift = random.choice([d for d in range(-21, 22) if d != 0])
+            # the new date stays at least a week after the day it is changed
+            new_due = max(due + timedelta(days=shift), change_day + timedelta(days=7))
+            if change_day < due and new_due != due:
+                due_change = (change_day, new_due)
         regs.append({
             "registry_id": f"r_{i:06d}",
             "created_at": created,
-            # due dates 1 to 7 months out; drives purchase timing
-            "due_date": (created + timedelta(days=random.randint(30, 210))).date(),
+            "due_date": due,
+            "due_change": due_change,   # (day it changes, new due date) or None
             "items": [],
         })
     return regs
@@ -79,9 +96,17 @@ def seasonality(day):
     return weekend
 
 
-def event(kind, ts, registry_id, product, qty, schema_v2):
+# Separate from the simulation's `random`, so changing how ids are made never changes the data.
+_id_rng = random.Random(0)
+
+
+def new_event_id():
+    return str(uuid.UUID(int=_id_rng.getrandbits(128), version=4))
+
+
+def event(kind, ts, registry_id, product, qty, schema_v2, **extra):
     e = {
-        "event_id": str(uuid.uuid4()),
+        "event_id": new_event_id(),
         "event_type": kind,
         "event_ts": ts.isoformat(),
         "registry_id": registry_id,
@@ -89,6 +114,7 @@ def event(kind, ts, registry_id, product, qty, schema_v2):
         "category": product["category"] if product else None,
         "quantity": qty,
         "schema_version": 2 if schema_v2 else 1,
+        **extra,
     }
     price = product["price"] if product else None
     if schema_v2:
@@ -111,9 +137,17 @@ def simulate_day(day, regs, products, schema_v2, returns_due):
     mult = seasonality(day)
     for r in regs:
         if r["created_at"].date() == day:
-            events.append(event("registry_created", r["created_at"], r["registry_id"], None, None, schema_v2))
+            events.append(event("registry_created", r["created_at"], r["registry_id"], None, None, schema_v2,
+                                due_date=r["due_date"].isoformat()))
         if r["created_at"].date() > day:
             continue
+        if r["due_change"] and r["due_change"][0] == day:
+            new_due = r["due_change"][1]
+            ts = day_start + timedelta(seconds=random.randint(0, 86399))
+            events.append(event("due_date_changed", ts, r["registry_id"], None, None, schema_v2,
+                                due_date=new_due.isoformat(),
+                                previous_due_date=r["due_date"].isoformat()))
+            r["due_date"] = new_due   # purchase timing follows the new date from today
         # adds slow down as the due date approaches; purchases speed up
         days_to_due = (r["due_date"] - day).days
         p_add = 0.25 if days_to_due > 60 else 0.08
@@ -166,6 +200,7 @@ def main():
     emit_from = datetime.fromisoformat(args.emit_from).date() if args.emit_from else None
 
     random.seed(args.seed)
+    _id_rng.seed(args.seed)
     start = datetime.fromisoformat(args.start).replace(tzinfo=timezone.utc)
     products = make_products()
     regs = make_registries(args.registries, start)
