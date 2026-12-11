@@ -15,6 +15,14 @@ event is ever dated after the file that carries it.
 Usage:
   python generate_events.py --registries 500 --days 30 --out ./out
   python generate_events.py --registries 500 --days 30 --schema-change-day 20 --out ./out
+
+Continuing an earlier run (new days only):
+  python generate_events.py --days 33 --schema-change-day 20 --emit-from 2026-12-02 --out ./out_next
+The same seed replays the same simulation, so the new days follow on from the earlier run.
+Only files for days >= emit-from are written, and events dated before emit-from are dropped:
+the earlier run already delivered them, because it puts every held-back event into its last
+file. emit-from must be the day after the earlier run's last day. event_ids come from uuid4
+(not seeded), so a replayed event would get a new id and be counted twice; dropping avoids that.
 """
 
 import argparse
@@ -151,7 +159,11 @@ def main():
                     help="day index when schema v2 starts (omit for no change)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--out", default="./out")
+    ap.add_argument("--emit-from", default=None,
+                    help="YYYY-MM-DD: continue an earlier run that ended the day before; "
+                         "write only files from this day on, without events dated earlier")
     args = ap.parse_args()
+    emit_from = datetime.fromisoformat(args.emit_from).date() if args.emit_from else None
 
     random.seed(args.seed)
     start = datetime.fromisoformat(args.start).replace(tzinfo=timezone.utc)
@@ -160,10 +172,11 @@ def main():
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # product catalog, so dbt has a dimension source
-    with open(out_dir / "products.json", "w") as f:
-        for p in products:
-            f.write(json.dumps(p) + "\n")
+    # product catalog, so dbt has a dimension source (already delivered when continuing)
+    if emit_from is None:
+        with open(out_dir / "products.json", "w") as f:
+            for p in products:
+                f.write(json.dumps(p) + "\n")
 
     total = 0
     returns_due = {}   # date -> returns that will happen that day
@@ -175,6 +188,11 @@ def main():
         add_mess(simulate_day(day, regs, products, schema_v2, returns_due), d, args.days - 1, deliveries)
         events = deliveries.pop(d, [])
         random.shuffle(events)
+        if emit_from is not None:
+            if day < emit_from:
+                continue
+            events = [e for e in events
+                      if datetime.fromisoformat(e["event_ts"]).date() >= emit_from]
         path = out_dir / f"dt={day.isoformat()}" / "events.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "w") as f:
