@@ -74,7 +74,7 @@ def make_registries(n, start):
         due = (created + timedelta(days=random.randint(30, 210))).date()
         due_change = None
         if random.random() < DUE_CHANGE_RATE:
-            change_day = created.date() + timedelta(days=random.randint(3, 45))
+            change_day = created.date() + timedelta(days=random.randint(3, 14))
             shift = random.choice([d for d in range(-21, 22) if d != 0])
             # the new date stays at least a week after the day it is changed
             new_due = max(due + timedelta(days=shift), change_day + timedelta(days=7))

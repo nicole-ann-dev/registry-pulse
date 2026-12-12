@@ -33,6 +33,12 @@ models:
       - name: event_date
       - name: channel
         description: web, ios or android. Null for schema v1 events.
+      - name: due_date
+        description: >
+          On registry_created and due_date_changed only. Lets features use the due date as it
+          was known on a given day.
+      - name: previous_due_date
+        description: On due_date_changed only.
       - name: quantity
       - name: unit_price
         description: Price at the time of the event.
@@ -59,6 +65,12 @@ models:
       - name: created_at
         description: From the registry_created event. Null until that event arrives.
       - name: created_date
+      - name: due_date
+        description: Latest known due date. Null only if neither due-date event has arrived yet.
+      - name: original_due_date
+        description: Due date from registry_created.
+      - name: due_date_changes
+        description: Number of due_date_changed events.
       - name: first_activity_at
       - name: last_activity_at
       - name: items_added

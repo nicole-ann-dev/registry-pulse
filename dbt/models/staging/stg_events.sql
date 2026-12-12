@@ -23,6 +23,9 @@ parsed as (
             payload:price::number(10, 2)
         )                                            as price,
         payload:channel::string                      as channel,          -- null for v1 events
+        -- registry_created: the due date. due_date_changed: the new one, plus the one it replaced.
+        payload:due_date::date                       as due_date,
+        payload:previous_due_date::date              as previous_due_date,
         payload:schema_version::int                  as schema_version,
 
         -- lineage: where and when this row entered the warehouse
@@ -60,6 +63,8 @@ select
     quantity,
     price,
     channel,
+    due_date,
+    previous_due_date,
     schema_version,
     batch_date,
     -- event happened on an earlier day than the batch that delivered it

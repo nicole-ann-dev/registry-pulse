@@ -41,6 +41,10 @@ select
     event_ts,
     event_ts::date                                  as event_date,
     channel,                -- null before schema v2
+    -- due dates are kept on the event, not only in dim_registry, so the ML job can ask
+    -- "what was the due date as of day X" without seeing later changes
+    due_date,               -- registry_created and due_date_changed only
+    previous_due_date,      -- due_date_changed only
 
     -- measures
     quantity,
