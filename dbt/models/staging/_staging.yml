@@ -15,7 +15,7 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [registry_created, item_added, gift_purchased, item_purchased, item_returned]
+                values: [registry_created, due_date_changed, item_added, gift_purchased, item_purchased, item_returned]
       - name: event_ts
         description: When the event happened (source clock), with its UTC offset.
       - name: registry_id
@@ -32,6 +32,12 @@ models:
         description: Unit price. coalesce(unit_price, price) across schema v2 and v1.
       - name: channel
         description: web, ios or android. Only sent from schema v2, null before.
+      - name: due_date
+        description: >
+          Set on registry_created (the due date given at sign-up) and due_date_changed
+          (the new date). Null for other events.
+      - name: previous_due_date
+        description: Only on due_date_changed. The date it replaced.
       - name: schema_version
       - name: batch_date
         description: The dt= partition of the file that delivered the event.
