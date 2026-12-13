@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "registry-pulse": {
+      "type": "stdio",
+      "command": ".venv/bin/python",
+      "args": ["-m", "agent.mcp_server"]
+    }
+  }
+}

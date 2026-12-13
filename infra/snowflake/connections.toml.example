@@ -11,3 +11,14 @@ role             = "REGISTRY_PULSE_ROLE"
 warehouse        = "REGISTRY_PULSE_WH"
 database         = "REGISTRY_PULSE"
 schema           = "RAW"
+
+# Drift agent MCP server: separate read-only user (infra/snowflake/06_agent_roles.sql).
+[registry_pulse_agent]
+account          = "<ORG>-<ACCOUNT>"
+user             = "REGISTRY_PULSE_AGENT_SVC"
+authenticator    = "SNOWFLAKE_JWT"
+private_key_file = "/Users/<you>/.snowflake/registry_pulse_agent_rsa_key.p8"
+role             = "REGISTRY_PULSE_AGENT_READER"
+warehouse        = "REGISTRY_PULSE_WH"
+database         = "REGISTRY_PULSE"
+schema           = "RAW"
