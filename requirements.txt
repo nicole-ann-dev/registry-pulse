@@ -4,3 +4,5 @@ pytest==9.2.0
 dbt-core==1.12.8
 dbt-snowflake==1.12.6
 mcp==2.3.0
+anthropic==2.21.0
+sqlglot==30.38.0

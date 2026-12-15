@@ -1,0 +1,45 @@
+version: 2
+
+models:
+  - name: stg_events
+    description: Registry events, one row per event_id.
+    columns:
+      - name: event_id
+        description: Event identifier from the source. Primary key after dedupe.
+        data_tests:
+          - unique
+          - not_null
+      - name: event_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [registry_created, due_date_changed, item_added, gift_purchased, item_purchased, item_returned]
+      - name: event_ts
+        description: When the event happened (source clock), with its UTC offset.
+      - name: registry_id
+        data_tests:
+          - not_null
+      - name: product_id
+        description: Null for registry_created events. The relationships test skips nulls.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_products')
+                field: product_id
+      - name: price
+        description: Unit price at the time of the event.
+      - name: due_date
+        description: >
+          Set on registry_created (the due date given at sign-up) and due_date_changed
+          (the new date). Null for other events.
+      - name: previous_due_date
+        description: Only on due_date_changed. The date it replaced.
+      - name: schema_version
+      - name: batch_date
+        description: The dt= partition of the file that delivered the event.
+      - name: is_late_arriving
+        description: True when event_ts falls on a day before batch_date.
+      - name: file_name
+        description: S3 key the kept copy came from.
+      - name: loaded_at
+        description: When COPY INTO loaded the kept copy.

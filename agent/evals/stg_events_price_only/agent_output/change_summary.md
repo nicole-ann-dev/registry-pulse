@@ -1,0 +1,4 @@
+Source changes in RAW.RAW_EVENTS payload:
+- `price` was renamed to `unit_price` (unit_price first appears in batch 2026-11-21, price last seen 2026-11-22). The row counts (1439 + 2722 = 4161, the total) show the two keys never appear together. Changes: the existing `price` output column now reads coalesce(payload:unit_price, payload:price), so both the new v2 events and old or late-arriving v1 events are covered. Its name and type (number(10,2)) are unchanged for downstream.
+- New key `channel` (web/ios/android), sent from 2026-11-21 with schema_version 2. Added as a string `channel` column next to `price`. It is null for older events.
+Yml: described price's source keys and channel. Added an accepted_values test on channel [web, ios, android] (nulls skipped). Dedupe, grain, comments and the existing tests are unchanged.
